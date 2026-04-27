@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>さくらんぼ計算ゲーム</title>
+<style>
+  /* --- 全体のデザイン --- */
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'メイリオ', sans-serif;
+    background-color: #e0f7fa; /* 明るい水色 */
+    text-align: center;
+    margin: 0;
+    padding: 10px;
+    color: #333;
+    touch-action: manipulation; /* スマホでの操作性向上 */
+  }
+  #game-container {
+    max-width: 500px;
+    margin: 0 auto;
+    background-color: #fff;
+    padding: 15px;
+    border-radius: 20px;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+    border: 5px solid #ffecb3; /* かわいい枠線 */
+  }
+  h1 {
+    color: #e91e63;
+    font-size: 1.8em;
+    margin: 10px 0;
+    text-shadow: 2px 2px 0px #fff, 3px 3px 0px rgba(0,0,0,0.1);
+  }
+
+  /* --- ステータス表示 --- */
+  #status-bar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.1em;
+    font-weight: bold;
+    margin-bottom: 15px;
+    padding: 5px 15px;
+    background-color: #fff9c4;
+    border-radius: 10px;
+  }
+  #coin-info { color: #fbc02d; /* ゴールド色 */ }
+
+  /* --- 妖怪エリア --- */
+  #monster-area {
+    height: 120px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 80px;
+    margin-bottom: 10px;
+    text-shadow: 0 5px 10px rgba(0,0,0,0.2);
+  }
+  /* ダメージを受けたときのアニメーション */
+  .monster-damage {
+    animation: shake-and-fade 0.6s ease-out;
+  }
+  @keyframes shake-and-fade {
+    0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    10% { transform: translate(-5px, -2px) rotate(-5deg); color: red; }
+    20% { transform: translate(5px, 2px) rotate(5deg); }
+    30% { transform: translate(-5px, -2px) rotate(-5deg); opacity: 0.8; }
+    40% { transform: translate(5px, 2px) rotate(5deg); }
+    50% { transform: translate(-5px, -2px) rotate(-5deg); opacity: 0.6; }
+    100% { transform: translate(0, 50px) rotate(0deg); opacity: 0; color: red;}
+  }
+
+  /* --- さくらんぼ計算エリアのデザイン --- */
+  #sakuranbo-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 25px;
+    font-size: 2.2em;
+    font-weight: bold;
+    color: #d81b60;
+  }
+  /* さくらんぼの実 */
+  .cherry-fruit {
+    width: 80px;
+    height: 80px;
+    background-color: #ffcdd2; /* 薄いピンク */
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border: 4px solid #e91e63; /* 濃いピンクの枠 */
+    box-shadow: inset 0 0 10px rgba(255,255,255,0.5);
+    position: relative;
+    z-index: 2;
+  }
+  /* 上のさくらんぼ */
+  .cherry-top {
+    margin-bottom: -5px;
+  }
+  /* 枝の部分 */
+  .branches-container {
+    position: relative;
+    width: 140px;
+    height: 50px;
+    z-index: 1;
+  }
+  .branch-stem {
+    position: absolute;
+    top: -40px; left: 50%;
+    width: 6px; height: 45px;
+    background-color: #795548; /* 茶色 */
+    transform: translateX(-50%);
+  }
+  .branch-fork {
+    position: absolute;
+    top: 5px; left: 50%;
+    width: 100px; height: 40px;
+    border-top: 6px solid #795548;
+    transform: translateX(-50%);
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  }
+  
+  /* 下のさくらんぼの入れ物 */
+  .cherry-bottom-container {
+    display: flex;
+    justify-content: space-between;
+    width: 180px;
+    margin-top: -15px;
+    z-index: 2;
+  }
+  .question-mark { color: #e91e63; }
+
+  /* --- 選択肢ボタン --- */
+  #choices-area {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+  }
+  .choice-btn {
+    width: 75px;
+    height: 75px;
+    font-size: 1.8em;
+    font-weight: bold;
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(to bottom, #4fc3f7, #03a9f4); /* 水色グラデーション */
+    box-shadow: 0 4px 0 #0288d1;
+    cursor: pointer;
+    transition: all 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .choice-btn:active {
+    transform: translateY(4px);
+    box-shadow: none;
+  }
+  /* 不正解時のスタイル */
+  .choice-btn.wrong {
+      background: linear-gradient(to bottom, #ef5350, #c62828);
+      box-shadow: 0 4px 0 #b71c1c;
+      animation: shake-btn 0.3s;
+  }
+  @keyframes shake-btn {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+  }
+
+  /* --- 開始・終了画面 --- */
+  #start-screen, #end-screen {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(255, 255, 255, 0.95);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+  }
+  .hidden { display: none !important; }
+  .screen-content {
+      background-color: #fff;
+      padding: 30px;
+      border-radius: 25px;
+      border: 5px solid #ffecb3;
+      text-align: center;
+  }
+  .big-btn {
+      margin-top: 20px;
+      padding: 15px 40px;
+      font-size: 1.5em;
+      font-weight: bold;
+      background: linear-gradient(to bottom, #ff80ab, #ff4081);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      box-shadow: 0 5px 0 #c51162;
+      cursor: pointer;
+      transition: all 0.1s;
+  }
+  .big-btn:active { transform: translateY(5px); box-shadow: none; }
+</style>
+</head>
+<body>
+
+<!-- 音声ファイルの設定（ここをご自身のファイルパスに変更してください） -->
+<audio id="bgm" loop>
+    <!-- <source src="sound/bgm.mp3" type="audio/mpeg"> -->
+</audio>
+<audio id="se-correct">
+    <!-- <source src="sound/correct.mp3" type="audio/mpeg"> -->
+</audio>
+<audio id="se-wrong">
+    <!-- <source src="sound/wrong.mp3" type="audio/mpeg"> -->
+</audio>
+
+<div id="game-container">
+  <h1>🍒 さくらんぼ けいさん 🍒</h1>
+
+  <div id="status-bar">
+    <div id="progress-info">もんだい: <span id="current-question">1</span> / 30</div>
+    <div id="coin-info">💰 コイン: <span id="coin-count">0</span></div>
+  </div>
+
+  <div id="monster-area">👾</div>
+
+  <div id="sakuranbo-area">
+    <div class="cherry-fruit cherry-top" id="target-num">5</div>
+    <div class="branches-container">
+        <div class="branch-stem"></div>
+        <div class="branch-fork"></div>
+    </div>
+    <div class="cherry-bottom-container">
+      <div class="cherry-fruit" id="part1-num">2</div>
+      <div class="cherry-fruit question-mark" id="part2-num">?</div>
+    </div>
+  </div>
+
+  <div id="choices-area">
+    <!-- ここに選択肢ボタンが作られます -->
+  </div>
+</div>
+
+<!-- 開始画面 -->
+<div id="start-screen">
+    <div class="screen-content">
+        <h2>さくらんぼけいさんで<br>ようかいを たおそう！</h2>
+        <p>上の数字は、下の２つをあわせた数だよ。<br>「？」に入る数をあててね。</p>
+        <p>ぜんぶで 30もん あるよ！</p>
+        <button class="big-btn" id="start-btn">スタート！</button>
+    </div>
+</div>
+
+<!-- 終了画面 -->
+<div id="end-screen" class="hidden">
+    <div class="screen-content">
+        <h2>🎉 ゲームクリア！ 🎉</h2>
+        <p>よくがんばったね！<br>あつめたコインは...</p>
+        <h3 style="font-size: 3em; color: #fbc02d; margin: 10px 0;">💰 <span id="final-score">0</span> まい</h3>
+        <button class="big-btn" id="restart-btn">もういちどやる</button>
+    </div>
+</div>
+
+
+<script>
+  // --- 設定と変数 ---
+  const TOTAL_QUESTIONS = 30; // 全30問
+  let currentQuestionNum = 1; // 現在の問題番号
+  let coins = 0;              // 獲得コイン
+  let currentAnswer = 0;      // 現在の問題の正解
+  let isAnswering = false;    // 回答処理中フラグ（連打防止）
+
+  // 妖怪の絵文字リスト（順番に出てきます）
+  const monsters = [
+      '👾', '👹', '👺', '👻', '👽', '🤖', '👿', '💀', '💩', '🤡',
+      '🐍', '🕷️', '🦇', '🦂', '🐉', '🦖', '🦈', '🦍', '🐅', '🐆'
+  ];
+
+  // --- DOM要素の取得 ---
+  const startScreen = document.getElementById('start-screen');
+  const endScreen = document.getElementById('end-screen');
+  const startBtn = document.getElementById('start-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const currentQuestionSpan = document.getElementById('current-question');
+  const coinCountSpan = document.getElementById('coin-count');
+  const monsterArea = document.getElementById('monster-area');
+  const targetNumDiv = document.getElementById('target-num');
+  const part1NumDiv = document.getElementById('part1-num');
+  const choicesArea = document.getElementById('choices-area');
+  const finalScoreSpan = document.getElementById('final-score');
+
+  // 音声要素
+  const bgm = document.getElementById('bgm');
+  const seCorrect = document.getElementById('se-correct');
+  const seWrong = document.getElementById('se-wrong');
+
+  // 音声を再生する関数（エラーが出ても止まらないようにする）
+  function playSound(audioElement) {
+      if (audioElement && audioElement.readyState >= 2) { // 音声データが準備できているか確認
+          audioElement.currentTime = 0; // 最初から再生
+          audioElement.play().catch(e => console.log('音声再生エラー(ファイルが設定されていない可能性があります):', e));
+      }
+  }
+
+
+  // --- ゲームの仕組み ---
+
+  // ゲーム開始
+  function startGame() {
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      currentQuestionNum = 1;
+      coins = 0;
+      updateStatus();
+      
+      // BGM再生（音量は控えめに）
+      bgm.volume = 0.4;
+      playSound(bgm);
+      
+      nextQuestion();
+  }
+
+  // ステータス（問題数とコイン）の表示を更新
+  function updateStatus() {
+      currentQuestionSpan.textContent = currentQuestionNum;
+      coinCountSpan.textContent = coins;
+  }
+
+  // 次の問題を用意する
+  function nextQuestion() {
+      if (currentQuestionNum > TOTAL_QUESTIONS) {
+          endGame(); // 30問終わったら終了
+          return;
+      }
+      isAnswering = false;
+      updateStatus();
+      showMonster(); // 新しい妖怪を出す
+
+      // --- 問題作成 (2~10の分解) ---
+      // 上の数 (Target) を 2〜10 の中から決める
+      const target = Math.floor(Math.random() * 9) + 2; 
+      // 左下の数 (Part1) を 1〜(Target-1) の中から決める
+      // (例: Targetが5なら、Part1は1~4のどれか)
+      const part1 = Math.floor(Math.random() * (target - 1)) + 1;
+      // 正解 (右下の数) を計算する
+      currentAnswer = target - part1;
+
+      // 画面に数字を表示する
+      targetNumDiv.textContent = target;
+      part1NumDiv.textContent = part1;
+      // 右下は常に「?」にする
+
+      // 3択ボタンを作る
+      generateChoices(currentAnswer, target);
+  }
+
+  // 3択ボタンを生成する
+  function generateChoices(answer, targetNum) {
+      choicesArea.innerHTML = ''; // 前のボタンを消す
+      // 正解を含めた選択肢の候補を入れるセット（重複を防ぐためSetを使う）
+      let choices = new Set([answer]);
+
+      // 選択肢が3つになるまで、間違いの選択肢を追加する
+      while (choices.size < 3) {
+          // 0〜10の範囲で適当な数字を作る
+          let wrongAnswer = Math.floor(Math.random() * 11);
+          // ターゲットより大きい数字は少し出にくくする（ヒント）
+          if (wrongAnswer > targetNum && Math.random() > 0.4) continue;
+          // セットに追加（すでに同じ数字があれば無視される）
+          choices.add(wrongAnswer);
+      }
+
+      // 選択肢をシャッフルしてボタンを作成表示する
+      Array.from(choices)
+          .sort(() => Math.random() - 0.5) // ランダムに並び替え
+          .forEach(num => {
+              const btn = document.createElement('button');
+              btn.classList.add('choice-btn');
+              btn.textContent = num;
+              // ボタンを押したときの動作を登録
+              btn.addEventListener('click', function() { checkAnswer(num, this); });
+              choicesArea.appendChild(btn);
+          });
+  }
+
+  // 答え合わせ
+  function checkAnswer(selectedNum, clickedBtn) {
+      if (isAnswering) return; // 処理中は他のボタンを押せないようにする
+      
+
+      if (selectedNum === currentAnswer) {
+          // --- 正解！ ---
+          isAnswering = true;
+          playSound(seCorrect); // ピンポーン！
+          coins++; // コインゲット
+          monsterDamageAnimation(); // 妖怪をやっつける演出
+
+          // 少し待ってから次の問題へ
+          setTimeout(() => {
+              currentQuestionNum++;
+              nextQuestion();
+          }, 1200); 
+
+      } else {
+          // --- 不正解... ---
+          isAnswering = true;
+          playSound(seWrong); // ブブー！
+          coins = Math.max(0, coins - 1); // コインが減る（0未満にはならない）
+          updateStatus();
+          
+          // 間違えたボタンを赤くして揺らす
+          clickedBtn.classList.add('wrong');
+
+          // 少し待ってから、もう一度同じ問題に答えられるようにする
+          setTimeout(() => {
+             clickedBtn.classList.remove('wrong');
+             isAnswering = false;
+          }, 800);
+      }
+  }
+
+  // 妖怪を表示する
+  function showMonster() {
+      monsterArea.textContent = monsters[(currentQuestionNum - 1) % monsters.length];
+      monsterArea.classList.remove('monster-damage');
+      monsterArea.style.opacity = 1; // 透明度を戻す
+  }
+
+  // 妖怪がやられるアニメーション
+  function monsterDamageAnimation() {
+      monsterArea.classList.add('monster-damage');
+  }
+
+  // ゲーム終了処理
+  function endGame() {
+      bgm.pause(); // BGMを止める
+      endScreen.classList.remove('hidden'); // 終了画面を表示
+      finalScoreSpan.textContent = coins; // 最終コイン数を表示
+  }
+
+  // --- ボタンのイベント登録 ---
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+</script>
+</body>
+</html>
